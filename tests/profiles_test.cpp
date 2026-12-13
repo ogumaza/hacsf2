@@ -3,8 +3,8 @@
 // The conversions in each state of a sound (src/profiles.h). A sound's sequence plays its first state, and the
 // sequences of its later states follow it, with the state's name after the sound's. The other sequences stay as they
 // are. SoundOf and StateOf read the sound and the state back from the index of each sequence. The state sets the tracks
-// that play and the dry gain of the reverb on aux bus B. The dry gain of the renderer's reverb is its eleventh
-// parameter, not its last. An archive without rules converts as before.
+// that play, the dry gain of the reverb on aux bus B and the buses whose sends CC91 takes. The dry gain of the
+// renderer's reverb is its eleventh parameter, not its last. An archive without rules plays every track.
 
 #include "profiles.h"
 
@@ -15,11 +15,14 @@
 #include "ntdlib/sar/game_rules.h"
 #include "ntdlib/sequence_export/frame.h"
 #include "ntdlib/sequence_export/performance.h"
+#include "ntdlib/sequence_export/steps/reverb_times.h"
 #include "xsflib/testing/check.h"
+
+#include "units.h"
 
 using xsflib::testing::Check;
 
-int main()
+void hacsf2::testing::TestProfiles()
 {
     ntdlib::sar::ArchiveRules rules;
     rules.layered.push_back({"SEQ_B", {{"", 0x0006}, {"later", 0x0001}, {"all", 0}}});
@@ -52,12 +55,17 @@ int main()
     Check(a0.tracks == 0xffff && !a0.bus_reverbs[0] && !a0.bus_reverbs[1] && !a0.bus_reverbs[2],
           "another sound plays every track with no reverb on the buses");
 
-    Check(!a0.bus_a_delay, "a game with a reverb on bus A keeps its sends in CC91");
-    ntdlib::sar::ArchiveRules delay = rules;
-    delay.bus_a_delay = true;
-    Check(hacsf2::InState(perform, delay, "SEQ_A", 0).bus_a_delay &&
-              hacsf2::InState(perform, delay, "SEQ_B", 1).bus_a_delay,
-          "a game with a delay on bus A says so in every state");
+    const auto on_a_without_time = [](const ntdlib::sequence_export::PerformOptions& options)
+    {
+        const auto& effect = options.cc91_effects[0];
+
+        return effect && effect->name == ntdlib::sequence_export::steps::kEffectOnBusA && effect->times.empty();
+    };
+    Check(on_a_without_time(a0) && on_a_without_time(b1) && !a0.cc91_effects[1] && !a0.cc91_effects[2],
+          "CC91 takes the sends to bus A, whose effect the rules don't name, and no sends to bus B without a reverb");
+    Check(b1.cc91_effects[1] && b1.cc91_effects[1]->name == "the reverb on bus B" && !c0.cc91_effects[1] &&
+              c1.cc91_effects[1] && !b1.cc91_effects[2],
+          "CC91 takes the sends to bus B where the state has a reverb there");
     ntdlib::sar::ArchiveRules room;
     room.bus_b_presets.push_back({"EFFECT_ROOM",
                                   {2.0f, 0.4f, 40000.0f, 4.0f, 0.5f, 2000000.0f, 0.7f, 0.1f, 0.6f, 1.0f, 0.25f, 2.0f},
@@ -67,9 +75,8 @@ int main()
           "the renderer's reverb on bus B sets the dry gain from its eleventh parameter");
 
     const ntdlib::sar::ArchiveRules none;
-    Check(hacsf2::WithStates({{0, "SEQ_A"}, {7, "SEQ_B"}}, none).size() == 2 &&
-              !hacsf2::InState(perform, none, "SEQ_B", 0).bus_reverbs[1],
-          "an archive without rules converts as before");
-
-    return xsflib::testing::Summary("hacsf2 profiles");
+    const ntdlib::sequence_export::PerformOptions unruled = hacsf2::InState(perform, none, "SEQ_B", 0);
+    Check(hacsf2::WithStates({{0, "SEQ_A"}, {7, "SEQ_B"}}, none).size() == 2 && !unruled.bus_reverbs[1] &&
+              unruled.tracks == perform.tracks && on_a_without_time(unruled) && !unruled.cc91_effects[1],
+          "an archive without rules plays every state's tracks, with CC91 on bus A's sends alone");
 }

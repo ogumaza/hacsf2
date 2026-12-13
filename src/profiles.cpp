@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "ntdlib/sequence_export/nx/cc91_effects.h"
+
 namespace hacsf2
 {
 
@@ -63,19 +65,16 @@ ntdlib::sequence_export::PerformOptions InState(const ntdlib::sequence_export::P
                                                 std::size_t state)
 {
     ntdlib::sequence_export::PerformOptions in_state = perform;
-    if (rules.Empty())
-    {
-        return in_state;
-    }
-
-    in_state.bus_a_delay = rules.bus_a_delay;
-
-    const std::vector<ntdlib::sar::SoundState> states = ntdlib::sar::StatesOf(rules, name);
+    const std::vector<ntdlib::sar::SoundState> states =
+        rules.Empty() ? std::vector<ntdlib::sar::SoundState>() : ntdlib::sar::StatesOf(rules, name);
     if (state >= states.size())
     {
+        in_state.cc91_effects = ntdlib::sequence_export::nx::Cc91EffectsOf(rules, {});
+
         return in_state;
     }
 
+    in_state.cc91_effects = ntdlib::sequence_export::nx::Cc91EffectsOf(rules, states[state]);
     in_state.tracks = static_cast<uint16_t>(perform.tracks & ~states[state].muted);
     if (const ntdlib::sar::ReverbPreset* reverb = rules.FindBusBPreset(states[state].bus_b))
     {

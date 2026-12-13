@@ -240,7 +240,7 @@ se::Converter<se::PerformOptions, Input, se::Conversion> MakeConverter(
     converter.input_word = base.input_word;
     converter.folder_message = base.folder_message;
     converter.samples_folder = base.samples_folder;
-    converter.usage = base.usage;
+    static_cast<se::ConverterHelp&>(converter) = base;
     converter.option = base.option;
     converter.open = [open = base.open](const std::filesystem::path& input, const std::string& name)
     {
@@ -272,18 +272,17 @@ int main(int argc, char** argv)
     se::ArchiveConverter<ntdlib::sar::SoundArchive> archive_converter;
     archive_converter.program = "hacsf2";
     archive_converter.version_line = "hacsf2 " HACSF2_VERSION;
-    archive_converter.description =
-        "hacsf2: convert Nintendo Switch sound archive sequences (.bfsar) to MIDI,\n"
-        "SoundFont 2 and SFZ.\n";
+    archive_converter.description = {
+        "hacsf2 converts the sequences of Nintendo Switch sound archives (.bfsar) to MIDI, SoundFont 2 and SFZ."};
     archive_converter.extension = ".bfsar";
     archive_converter.settings = se::SwitchSettings();
     archive_converter.group_files = true;
 
     // A Bezel Engine game sets the levels of its sounds in its sound sheets, outside the sound archive.
     std::filesystem::path sheets;
-    archive_converter.extra_options =
-        "  --sheets DIR   read the levels of a Bezel Engine game's sounds from the sound\n"
-        "                 sheets in DIR (default: a Data/SheetBin folder near the archive)\n";
+    archive_converter.options = {{"--sheets DIR",
+                                  "read the levels of a Bezel Engine game's sounds from the sound sheets in DIR "
+                                  "(default: a Data/SheetBin folder near the archive)"}};
     archive_converter.option =
         [&sheets](const std::string& option, se::OptionReader& reader, se::PerformOptions& perform)
     {

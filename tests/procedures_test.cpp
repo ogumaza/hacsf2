@@ -4,7 +4,7 @@
 // and the model that a conversion gets. With arguments, it also checks that the table recognizes every sound archive of
 // the games' files:
 //
-//     hacsf2_procedures_test [jamboree DIR] [superstars DIR]
+//     hacsf2_units_test [jamboree DIR] [superstars DIR]
 //
 // Each DIR contains the sound files of a game, unpacked from its .bea archives.
 
@@ -25,6 +25,7 @@
 #include "xsflib/sha1.h"
 #include "xsflib/testing/check.h"
 
+#include "units.h"
 #include "user_procedures.h"
 
 using namespace xsflib::testing;
@@ -145,7 +146,7 @@ void TestGameFiles(bex::ProcedureHandler handler, const std::filesystem::path& f
 
 } // namespace
 
-int main(int argc, char** argv)
+void hacsf2::testing::TestProcedures(int argc, char** argv)
 {
     TestTable();
     TestModels();
@@ -162,6 +163,4 @@ int main(int argc, char** argv)
             game == "jamboree" ? bex::ProcedureHandler::kJamboree : bex::ProcedureHandler::kSuperstars;
         TestGameFiles(handler, xsflib::PathFromUtf8(argv[i + 1]));
     }
-
-    return Summary("hacsf2_procedures");
 }

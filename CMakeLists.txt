@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT
 
 cmake_minimum_required(VERSION 3.20)
+include(externals/xsflib/cmake/XsflibDeploymentTarget.cmake OPTIONAL)
 # hacsf2 --version reports this version. The file properties of the Windows program and the Info.plist of the macOS
 # app show it too. A release changes it here and adds its notes in docs/release-notes/.
-project(hacsf2 VERSION 1.1.2 LANGUAGES CXX)
+project(hacsf2 VERSION 1.2.0 LANGUAGES CXX)
 
 # The submodules: seqlib writes the MIDI, SoundFont and SFZ files. ntdlib contains the Nintendo code that hacsf2 shares
 # with the other converters and the players: the archive reader, the performer, the conversion and the command-line
@@ -23,7 +24,7 @@ xsflib_project(WARNINGS_ON_EVERY_TARGET ENABLE NTDLIB_SEQUENCE_EXPORT LIBRARIES 
 # The libraries that hacsf2 and its tests link. sequence_export/consoles.h in ntdlib contains the Switch's settings.
 add_library(hacsf2_core INTERFACE)
 target_link_libraries(hacsf2_core INTERFACE seqlib::seqlib ntdlib::bezel ntdlib::sar ntdlib::sequence_export
-                      ntdlib::nx_bex)
+                      ntdlib::sequence_export_nx ntdlib::nx_bex)
 
 # The conversions of a sound in each state that the game's code sets for it (src/profiles.h, ntdlib/sar/game_rules.h),
 # the values that the game passes to the pieces that wait for them (src/rhythm_pieces.h), and the first start of a
@@ -53,29 +54,22 @@ xsflib_add_droplet_tool(hacsf2 APP_NAME Hacsf2 VERSION ${PROJECT_VERSION}
                         DESCRIPTION "Drop Nintendo Switch sound archives (.bfsar) here to convert them to MIDI, SoundFont and SFZ. Output goes in a folder beside each archive."
                         PROMPT "Choose Switch sound archives (.bfsar) to convert:" TRUNCATED GROUPS)
 
-include(CTest)
-if(BUILD_TESTING)
-  # Tests that the program reports its version and rejects --var 32=1. -DHACSF2_TEST_ARCHIVE=path/to/archive.bfsar
+# The tests. -DHACSF2_TESTS=OFF leaves them out of a build that only makes the program, such as CI's macOS job.
+option(HACSF2_TESTS "Build hacsf2's tests and register them with CTest." ON)
+if(HACSF2_TESTS)
+  enable_testing()
+
+  # The program reports its version, and it rejects --var 32=1. hacsf2_units runs the unit tests: the states of the
+  # sounds under a game's rules (tests/profiles_test.cpp), the first start of a sound that sounds
+  # (tests/sounding_start_test.cpp), and the table of the sound archives of the two games whose user procedures hacsf2
+  # runs, with the models of the procedures (tests/procedures_test.cpp). -DHACSF2_TEST_ARCHIVE=path/to/archive.bfsar
   # also converts and checks every sequence of an archive with tests/hacsf2_test.cpp.
   xsflib_add_converter_tests(hacsf2 EXTENSION .bfsar VERSION ${PROJECT_VERSION}
-                             LIBRARIES hacsf2_core ntdlib::testing)
-
-  # The states of the sounds under a game's rules (tests/profiles_test.cpp).
-  add_executable(hacsf2_profiles_test tests/profiles_test.cpp)
-  target_link_libraries(hacsf2_profiles_test PRIVATE hacsf2_profiles xsflib::testing)
-  add_test(NAME hacsf2_profiles COMMAND hacsf2_profiles_test)
-
-  # The first start of a sound that sounds (tests/sounding_start_test.cpp).
-  add_executable(hacsf2_sounding_start_test tests/sounding_start_test.cpp)
-  target_link_libraries(hacsf2_sounding_start_test PRIVATE hacsf2_profiles xsflib::testing)
-  add_test(NAME hacsf2_sounding_start COMMAND hacsf2_sounding_start_test)
-
-  # The table of the sound archives of the two games whose user procedures hacsf2 runs, and the models of the
-  # procedures (tests/procedures_test.cpp).
-  add_executable(hacsf2_procedures_test tests/procedures_test.cpp)
-  target_include_directories(hacsf2_procedures_test PRIVATE src)
-  target_link_libraries(hacsf2_procedures_test PRIVATE hacsf2_procedures xsflib::testing)
-  add_test(NAME hacsf2_procedures COMMAND hacsf2_procedures_test)
+                             LIBRARIES hacsf2_core ntdlib::testing UNITS hacsf2_units_test)
+  add_executable(hacsf2_units_test tests/units_test.cpp tests/units.h tests/profiles_test.cpp
+                                   tests/sounding_start_test.cpp tests/procedures_test.cpp)
+  target_include_directories(hacsf2_units_test PRIVATE src)
+  target_link_libraries(hacsf2_units_test PRIVATE hacsf2_profiles hacsf2_procedures xsflib::testing)
 
   # Load local_tests.cmake from each immediate subdirectory to register tests that use locally supplied files.
   xsflib_include_local_tests()

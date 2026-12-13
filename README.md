@@ -8,21 +8,39 @@ Drop archives onto `hacsf2.exe` on Windows or `Hacsf2.app` on macOS. Output goes
 beside each archive. From a terminal:
 
 ```
-hacsf2 [options] <archive.bfsar> [<archive.bfsar> ...]
+usage: hacsf2 [options] <archive.bfsar> [<archive.bfsar> ...]
 
-  --output DIR   write to DIR (one archive only)
-  --only REGEX   convert matching sequence names (for example --only BGM)
-  --loops N      repeat the main loop N times (default 1)
-                 MIDI loop markers are included for players that support them
-  --seed N       initial game PRNG state (default 0x12345678)
-  --var N=V      set variable N (0-15 player, 16-31 global) to V before each
-                 sequence starts; repeat for more variables
-  --sheets DIR   read the levels of a Bezel Engine game's sounds from the sound
-                 sheets in DIR (default: a Data/SheetBin folder near the archive)
-  --list         list sequences without converting
-  --quiet        print errors only
-  --version      show the version
+hacsf2 converts the sequences of Nintendo Switch sound archives (.bfsar) to
+MIDI, SoundFont 2 and SFZ.
+
+Each sequence gets <name>.mid, <name>.sf2 and an SFZ file for each track in
+sfz/<name>. Shared samples go in sfz/samples. The files go in a folder next to
+the input, named after it with "_hacsf2" added. You can also drop files on
+hacsf2.exe on Windows or Hacsf2.app on macOS.
+
+options:
+  -o, --output DIR   put the files in DIR (one archive only)
+  --only REGEX       convert only the sequences whose name matches (for example
+                     --only BGM)
+  --loops N          repeat the main loop N times (default 1); MIDI loop markers
+                     are included for players that support them
+  --fix-driver-bugs  fix the known bugs of the game's sound driver (default:
+                     convert them as the game plays them)
+  --seed N           initial game PRNG state (default 0x12345678)
+  --var N=V          set variable N (0-15 player, 16-31 global) to V before each
+                     sequence starts; repeat for more variables
+  --sheets DIR       read the levels of a Bezel Engine game's sounds from the
+                     sound sheets in DIR (default: a Data/SheetBin folder near
+                     the archive)
+  --list             list the sequences, then stop
+  -q, --quiet        print errors and warnings only
+  --version          show the version
+  -h, --help         show this help
 ```
+
+hacsf2 exits with 0 when every archive converts, 1 when one fails, and 2 for a bad command
+line, such as an unknown option or a value out of range. The report goes to standard output, and
+errors, warnings and notes go to standard error.
 
 Some games keep their archives inside other containers or give them other names. Unpack them
 first: hacsf2 reads the archive itself, whatever its extension. Some games name their archives
@@ -55,9 +73,10 @@ other sequences that send to bus B, such as the stages' music, convert with bus 
 them also gets a conversion with each reverb, such as `BGM_T_Sport_SpeedUp Hall reverb`.
 WarioWare: Move It! keeps a reverb on bus B for every sequence. hacsf2 finds its `Sound.bfsar`
 the same way. A send to a bus with a reverb goes to the synth's reverb (CC91), beside effect
-send A. Move It! keeps a delay on bus A, and in its conversions CC91 contains only the send to
-the reverb. CC11 keeps only the dry part of the reverb: a quarter of the send for
-`I3DL2_Default`, and none for `I3DL2_Hall` or the `I3DL2_Waltz` of Move It!.
+send A. Move It! keeps a delay on bus A, and CC91 contains the send to it too. CC11 keeps only
+the dry part of the reverb: a quarter of the send for `I3DL2_Default`, and none for
+`I3DL2_Hall` or the `I3DL2_Waltz` of Move It!. [Reverb time](#reverb-time) gives the times of
+the effects.
 
 Clubhouse Games: 51 Worldwide Classics puts the sound library's reverb on bus B in two of its
 games, the piano and bowling. hacsf2 converts their sounds with that reverb. Their sends to bus
@@ -122,7 +141,7 @@ dots or spaces become `_`, and reserved device names such as `CON` get an added 
 differ only in ASCII letter case, later sequences get a sound-index suffix to avoid collisions
 on Windows and macOS. The same applies to a sequence named `samples`. That name would otherwise
 collide with the SFZ sample folder. The default output folder is `<archive name>_hacsf2`, and
-the same rules apply to its name. Use `--output` to choose another location.
+the same rules apply to its name. Use `-o` or `--output` to choose another location.
 
 Switch games use nn::atk, the successor of the Wii U's sound library, nw::snd. hacsf2 plays
 each sequence the way nn::atk does. The models of the Switch's timing, audio renderer and
@@ -236,7 +255,7 @@ tick ends with. MIDI controller changes are written before the notes of the same
 | Track volume, up to 127 | CC7 |
 | Track volume above 127 × second volume × main volume × sound volume × dry sends, plus legato velocity changes | CC11. Like nn::atk's volumes, CC7 and CC11 both act squared. Values are scaled for sequences exceeding MIDI's range (see [Differences from the game](#differences-from-the-game)). |
 | Main send, and effect sends B and C where they reach the mix dry | Part of CC11 (see below) |
-| Effect send A, and the sends to a bus with a reverb (see above) | CC91 (reverb) |
+| Effect send A, and the sends to a bus with a reverb (see above) | CC91 (reverb), with the time of the game's effects (see [Reverb time](#reverb-time)) |
 | Track pan | CC10, mapped to the SoundFont pan law |
 | Pitch bend, sweep, portamento and legato key changes | Pitch bend, with RPN 0 range set per channel |
 | First LFO's depth | CC1 = depth / 2, mapped to vibrato or tremolo in the SoundFont |
@@ -263,6 +282,28 @@ starts that sweeps, starts at a raised velocity or requires a level of its own. 
 pitch LFO changes while it sounds plays on a free channel as well. Its preset there has no LFO.
 Pitch bends follow the game's LFO frame by frame instead. Each channel gets a MIDI track named
 after the sequence track, in the same way as a layer.
+
+#### Reverb time
+
+Each game sets up the effects on its aux buses in its code. For the games below, hacsf2 takes
+the effects from rules read from each game's code. A MIDI file with a note that sends to those
+effects starts with a Reverb Time message (General MIDI 2): the time in which the effect falls by
+60 dB, from a run of ntdlib's models of it on an impulse. Where a file sends to two effects with
+different times, the message gives the time of the effect that its notes send to most.
+
+| Game | Effects whose sends CC91 contains | Reverb time |
+|---|---|---|
+| WarioWare: Get It Together! | the I3DL2 reverb `I3DL2_Default` on bus A | 2.15 s |
+| | a microgame's reverb on bus B: `I3DL2_Default` or `I3DL2_Hall` | 2.15 s or 3.10 s |
+| WarioWare: Move It! | the delay `Delay_Waltz` on bus A, 250 ms with a feedback of 0.2 | 1.06 s |
+| | the I3DL2 reverb `I3DL2_Waltz` on bus B | 2.15 s |
+| Clubhouse Games: 51 Worldwide Classics, the piano | the sound library's reverb `EFFECT_GAM022` on bus B | 2.50 s |
+| Clubhouse Games: 51 Worldwide Classics, bowling | the sound library's reverb `EFFECT_COMMON_ROOM_00` on bus B | 2.02 s |
+
+The time of a delay is the time in which its repeats fall by 60 dB. The synth's reverb has no
+repeats. Every other game, and Clubhouse Games' effect on bus A, keeps the send to bus A with no
+Reverb Time message, and a synth plays its default time. hacsf2 reports the effect as an
+approximation, and the reverb time where it's unknown.
 
 ### SoundFont
 
@@ -437,12 +478,14 @@ in MIDI, SoundFont or SFZ:
   in the top octave. The two-pole filter's slope is twice as steep. Cutoffs are fitted by
   ntdlib's `tools/sequence_export/filter_tables.py`. High-pass and band-pass are omitted. Two
   active low-passes use the lower cutoff. SFZ has all these filters.
-- **Effects.** The synth's reverb stands in for the game's effect on bus A. Each game chooses
-  its effects and can change them with the scene. A sequence's mix depends on where the game
-  plays it. When the game puts no effect on bus B or C, a send there reaches the mix dry. CC11
-  contains that send. For the reverbs that WarioWare: Get It Together!, WarioWare: Move It! and
-  Clubhouse Games: 51 Worldwide Classics put on bus B, the send goes to the synth's reverb, and
-  CC11 contains the dry part of the reverb. For any other effect there, hacsf2 plays the send dry.
+- **Effects.** The synth's reverb stands in for the game's effect on bus A, and for a delay
+  there too: Move It!'s delay plays as a reverb that falls in the time of its repeats. Each game
+  chooses its effects and can change them with the scene. A sequence's mix depends on where the
+  game plays it. When the game puts no effect on bus B or C, a send there reaches the mix dry.
+  CC11 contains that send. For the reverbs that WarioWare: Get It Together!, WarioWare: Move It!
+  and Clubhouse Games: 51 Worldwide Classics put on bus B, the send goes to the synth's reverb,
+  and CC11 contains the dry part of the reverb. For any other effect there, hacsf2 plays the send
+  dry.
   Surround pan is omitted. Pan LFO is omitted from SoundFont but included in SFZ.
 - **Volume limits.** Archive sound volume, track volume, second/main volume and region volume
   can reach 255, and the sends that reach the mix dry add to them. MIDI CC7 contains track volume
@@ -495,6 +538,11 @@ low-pass's resonance. Player differences remain:
   converts the default resonance of 0 dB to a Q of 0.707. Every note therefore plays 1.5 dB
   louder than the SoundFont specifies. Multiplying FluidSynth's gain by 0.84 gives the specified
   level.
+- **Reverb time.** BASSMIDI 2.4.16 follows the Reverb Time message in hacsf2's files. At
+  1 kHz, its reverb falls in that time. Over all frequencies, it falls in 0.86 to 0.97 of the time.
+  The Reverb Type message before it silences a reverb that still rings. A player that sends it again
+  at the start of a loop cuts the tail there. TiMidity++ 2.15 follows both messages, but reads the
+  time on another scale. FluidSynth 2.6.3 ignores both, and its reverb keeps one time.
 - **Pan.** Pans are mapped from nn::atk's square-root law to FluidSynth's sin/cos law.
   TinySoundFont uses a square-root law. That gives a slightly narrower result.
 - **Envelopes.** Times follow the specification's 100 dB range. FluidSynth uses 96 dB. Decays
@@ -536,6 +584,13 @@ low-pass's resonance. Player differences remain:
   Notes can start up to 64 samples late, about 1.5 ms at 44.1 kHz.
 - **Short notes.** FluidSynth holds every note for at least 10 ms (`synth.min-note-length`).
   Shorter notes therefore sound longer than in the game.
+- **Program changes.** Apple's built-in synth, AUMIDISynth in macOS 27.2.1, resets a channel's
+  volume, pan and expression (CC7, CC10 and CC11) when a program change selects another preset.
+  AVMIDIPlayer and the players built on it, such as MinimalMIDIPlayer 1.13, use the same synth.
+  MIDI 1.0 keeps the three controllers across a program change. A track in the MIDI files sets
+  them at its start and selects its preset directly before its first note. In Apple's synth, the
+  track therefore plays centred, at the default volume and expression, until the track sends them
+  again. Each later change of preset does the same.
 
 ## Building
 
@@ -568,6 +623,11 @@ ctest --test-dir build -C Release
 On Windows, the first command is `cmake -S . -B build -A x64 -T ClangCL`. It selects clang-cl
 and 64-bit output.
 
+`CMakePresets.json` has `release` and `debug` presets for the same steps, such as
+`cmake --preset release`, `cmake --build --preset release` and `ctest --preset release`. The
+presets require CMake 3.23 or later. They don't select clang-cl. On Windows, use the commands
+above.
+
 The executable is `build/hacsf2`, or `build/Release/hacsf2.exe` with Visual Studio. Xcode and
 other multi-configuration generators also use `build/Release`. The Windows build links the
 runtime statically. The executable requires no runtime DLLs. CI uploads the Windows executable as an
@@ -579,7 +639,7 @@ C++ formatting uses clang-format with the repository's `.clang-format`.
 ## Tests and tools
 
 `ctest` checks that the program reports its version and rejects a variable that the game
-doesn't have. It also runs the tests of hacsf2's game profiles: the states that a game's code
+doesn't have. Its test `hacsf2_units` runs the tests of hacsf2's game profiles: the states that a game's code
 sets for a sound, the first start of a sound that plays a note, the table of the sound archives
 whose user procedures hacsf2 runs, and the models of those procedures. The unit tests of the conversion itself are in the
 seqlib and ntdlib libraries. All of these tests run on synthetic files, without game data.
@@ -597,6 +657,10 @@ Other checks and tools:
 
 The archive check requires a game's archive, supplied separately. hacsf2 doesn't distribute game
 files. Normal conversion requires only the input archive, and any group files beside it.
+
+## Credits
+
+The credits for the code that hacsf2 builds on are in the READMEs of its libraries.
 
 ## Licence
 

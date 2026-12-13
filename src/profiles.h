@@ -34,8 +34,9 @@ uint32_t SoundOf(std::size_t index);
 std::size_t StateOf(std::size_t index);
 
 // `perform` for state `state` of the sound named `name` under `rules`: without the tracks that the state turns down
-// (PerformOptions::tracks), and with the dry gain of the state's reverb on aux bus B (PerformOptions::bus_reverbs). For
-// an archive with rules, it also copies from the rules whether aux bus A has a delay (PerformOptions::bus_a_delay).
+// (PerformOptions::tracks), with the dry gain of the state's reverb on aux bus B (PerformOptions::bus_reverbs), and
+// with the effects on the aux buses whose sends CC91 takes, with their reverb times (PerformOptions::cc91_effects). An
+// archive without rules, or a state that the sound doesn't have, gets only the effects: bus A's without a time.
 ntdlib::sequence_export::PerformOptions InState(const ntdlib::sequence_export::PerformOptions& perform,
                                                 const ntdlib::sar::ArchiveRules& rules, std::string_view name,
                                                 std::size_t state);

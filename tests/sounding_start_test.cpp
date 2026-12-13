@@ -16,6 +16,8 @@
 #include "ntdlib/sequence_export/performance.h"
 #include "xsflib/testing/check.h"
 
+#include "units.h"
+
 using xsflib::testing::Check;
 
 namespace
@@ -53,7 +55,7 @@ se::Conversion Converted(bool plays, bool draws)
 
 } // namespace
 
-int main()
+void hacsf2::testing::TestSoundingStart()
 {
     // nn::atk's generator: x * 0x19660D + 0x3C6EF35F.
     Check(hacsf2::StateAfter(0x12345678, 0) == 0x12345678, "no frames leave the state as it is");
@@ -110,6 +112,4 @@ int main()
     const se::Conversion kept = hacsf2::ConvertSounding(waiting, given, states);
     Check(!hacsf2::PlaysSample(kept) && calls == 3 + ntdlib::sar::kStartDelays,
           "a value from --var stays, and later starts follow");
-
-    return xsflib::testing::Summary("hacsf2 sounding start");
 }
