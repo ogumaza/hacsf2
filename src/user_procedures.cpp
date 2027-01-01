@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "ntdlib/sequence_export/frame.h"
+#include "xsflib/cli/output.h"
 #include "xsflib/files.h"
 #include "xsflib/sha1.h"
 
@@ -88,7 +89,7 @@ se::UserProcedureModel ProcedureModel(bex::ProcedureHandler handler, const std::
         const std::optional<std::vector<uint8_t>> bytes = se::ReadFile(*path);
         if (!bytes)
         {
-            std::fprintf(stderr, "warning: %s: can't read the table\n", xsflib::Utf8(*path).c_str());
+            xsflib::cli::Print(stderr, "warning: %s: can't read the table\n", xsflib::Utf8(*path).c_str());
             continue;
         }
 
@@ -98,7 +99,7 @@ se::UserProcedureModel ProcedureModel(bex::ProcedureHandler handler, const std::
         }
         catch (const std::exception& e)
         {
-            std::fprintf(stderr, "warning: %s: %s\n", xsflib::Utf8(*path).c_str(), e.what());
+            xsflib::cli::Print(stderr, "warning: %s: %s\n", xsflib::Utf8(*path).c_str(), e.what());
         }
     }
 

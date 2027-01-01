@@ -39,8 +39,8 @@ options:
 ```
 
 hacsf2 exits with 0 when every archive converts, 1 when one fails, and 2 for a bad command
-line, such as an unknown option or a value out of range. The report goes to standard output, and
-errors, warnings and notes go to standard error.
+line, such as an unknown option or a value out of range. The report goes to standard output.
+Errors, warnings, notes and the line of the current step go to standard error.
 
 Some games keep their archives inside other containers or give them other names. Unpack them
 first: hacsf2 reads the archive itself, whatever its extension. Some games name their archives

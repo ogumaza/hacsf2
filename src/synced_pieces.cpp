@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "ntdlib/nx/bex/music_sync.h"
+#include "xsflib/cli/output.h"
 #include "xsflib/files.h"
 
 namespace hacsf2
@@ -62,8 +63,8 @@ std::vector<SyncedSequence> FindSyncedSequences(const std::filesystem::path& inp
             }
             catch (const std::exception& e)
             {
-                std::fprintf(stderr, "warning: %s over %s: %s\n", std::string(piece.label).c_str(),
-                             std::string(stream.label).c_str(), e.what());
+                xsflib::cli::Print(stderr, "warning: %s over %s: %s\n", std::string(piece.label).c_str(),
+                                   std::string(stream.label).c_str(), e.what());
                 continue;
             }
 

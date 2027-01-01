@@ -28,7 +28,9 @@
 #include "ntdlib/sequence_export/frame.h"
 #include "ntdlib/sequence_export/performance.h"
 #include "xsflib/binary.h"
+#include "xsflib/cli/output.h"
 #include "xsflib/files.h"
+#include "xsflib/text.h"
 
 #include "profiles.h"
 #include "rhythm_pieces.h"
@@ -110,11 +112,12 @@ std::optional<Input> OpenInput(const std::filesystem::path& input, const std::st
 
         if (!opened.controller)
         {
-            std::fprintf(stderr,
-                         "warning: %s: %s%s isn't beside the archive. The rhythm pieces convert without the drums "
-                         "of %s.\n",
-                         name.c_str(), std::string(rhythm.controller.archive).c_str(),
-                         xsflib::Utf8(input.extension()).c_str(), controller.c_str());
+            xsflib::cli::Print(
+                stderr,
+                "warning: %s: %s%s isn't beside the archive. The rhythm pieces convert without the drums "
+                "of %s.\n",
+                name.c_str(), std::string(rhythm.controller.archive).c_str(), xsflib::Utf8(input.extension()).c_str(),
+                controller.c_str());
         }
     }
 
@@ -132,13 +135,13 @@ void PrepareInput(const std::filesystem::path& input, const Input& source,
     levels = folder ? ntdlib::bezel::ReadSoundLevels(*folder) : ntdlib::bezel::SoundLevels{};
     if (levels.Count() > 0 && !options.quiet)
     {
-        std::printf("  levels of %zu sounds from the sound sheets in %s\n", levels.Count(),
-                    xsflib::Utf8(*folder).c_str());
+        xsflib::cli::Print(stdout, "levels: %s, from the sound sheets in %s\n",
+                           xsflib::Counted(levels.Count(), "sound", "sounds").c_str(), xsflib::Utf8(*folder).c_str());
     }
 
     if (levels.Count() == 0 && !sheets.empty())
     {
-        std::fprintf(stderr, "warning: no sound sheets in %s\n", xsflib::Utf8(sheets).c_str());
+        xsflib::cli::Print(stderr, "warning: no sound sheets in %s\n", xsflib::Utf8(sheets).c_str());
     }
 
     perform.user_procedures = hacsf2::ProcedureModel(hacsf2::ProcedureHandlerOf(source.archive.Bytes()), input);
@@ -303,5 +306,5 @@ int main(int argc, char** argv)
         return se::Run(args, converter);
     };
 
-    return se::RunMain(argc, argv, run);
+    return se::RunMain(argc, argv, run, {.status_line = true});
 }
